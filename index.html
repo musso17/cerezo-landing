@@ -35,6 +35,19 @@
     }
     </script>
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.css">
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "lenis": "https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.mjs"
+      }
+    }
+    </script>
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" crossorigin>
+    <script type="module" src="js/experience.js"></script>
+    <script type="module" src="js/film.js"></script>
     <link
         href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&family=Inter:wght@300;400;600&display=swap"
         rel="stylesheet">
@@ -77,10 +90,293 @@
             -webkit-font-smoothing: antialiased;
         }
 
-        .glass-nav {
-            background: rgba(10, 10, 10, 0.7);
-            backdrop-filter: blur(15px);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        :root {
+            --ease-out: cubic-bezier(.22, 1, .36, 1);
+            --accent: #FF3B30;
+        }
+
+        /* ---------- Capa 3D fija ---------- */
+        #cerezo-gl {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 1.2s var(--ease-out);
+        }
+        html[data-gl="ready"] #cerezo-gl { opacity: 1; }
+        html[data-gl="off"] #cerezo-gl { display: none; }
+
+        main > section, main > footer, .site-footer { position: relative; z-index: 1; }
+
+        /* ---------- Textura de película 35 mm ---------- */
+        #film {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 70;
+            pointer-events: none;
+            mix-blend-mode: overlay;
+            opacity: .22;
+        }
+        .film-vignette {
+            position: fixed;
+            inset: 0;
+            z-index: 69;
+            pointer-events: none;
+            background:
+                radial-gradient(ellipse 85% 75% at 50% 45%, transparent 58%, rgba(0, 0, 0, .42) 100%);
+        }
+        /* Fuga de luz cálida, muy sutil, que respira */
+        .film-leak {
+            position: fixed;
+            inset: 0;
+            z-index: 68;
+            pointer-events: none;
+            mix-blend-mode: screen;
+            background:
+                radial-gradient(circle at 104% -4%, rgba(255, 92, 40, .10), transparent 38%),
+                radial-gradient(circle at -6% 108%, rgba(255, 59, 48, .06), transparent 34%);
+            animation: leak 9s ease-in-out infinite alternate;
+        }
+        @keyframes leak { from { opacity: .55; } to { opacity: 1; } }
+        /* Las fotos y videos de la página toman un poco del contraste de película */
+        main img, main video { filter: contrast(1.04) saturate(.94); }
+        #work img, #work video { filter: none; }
+
+        /* ---------- Navegación ---------- */
+        .site-nav {
+            transition: transform .6s var(--ease-out), background-color .4s ease;
+        }
+        .site-nav[data-hidden="true"] { transform: translateY(-110%); }
+        .nav-pill {
+            background: rgba(20, 20, 20, .55);
+            backdrop-filter: blur(14px) saturate(1.1);
+            -webkit-backdrop-filter: blur(14px) saturate(1.1);
+            border: 1px solid rgba(255, 255, 255, .08);
+        }
+
+        /* ---------- Tipografía display ---------- */
+        .display {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: -.045em;
+            line-height: .9;
+        }
+        .eyebrow {
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: .25em;
+        }
+
+        .btn-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: .6rem;
+            min-height: 48px;
+            padding: 0 1.6rem;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: .18em;
+            transition: transform .5s var(--ease-out), background-color .3s, color .3s, border-color .3s;
+        }
+        .btn-pill:hover { transform: translateY(-2px); }
+        .btn-pill .arrow { transition: transform .5s var(--ease-out); }
+        .btn-pill:hover .arrow { transform: translateX(4px); }
+        .btn-red { background: var(--accent); color: #fff; box-shadow: 0 12px 40px -12px rgba(255, 59, 48, .6); }
+        .btn-red:hover { background: #ff5148; }
+        .btn-ghost { border: 1px solid rgba(255, 255, 255, .18); color: #fff; background: rgba(255, 255, 255, .04); backdrop-filter: blur(8px); }
+        .btn-ghost:hover { background: #fff; color: #0A0A0A; }
+
+        /* ---------- Hero fijado (stage) ---------- */
+        .stage { height: 210svh; --p: 0; }
+        .stage-sticky {
+            position: sticky;
+            top: 0;
+            height: 100svh;
+            overflow: hidden;
+        }
+        .stage-gl {
+            position: absolute;
+            left: 28%;
+            right: 2%;
+            top: 10%;
+            bottom: 14%;
+        }
+        .stage-copy {
+            position: absolute;
+            left: clamp(1.5rem, 4vw, 3rem);
+            bottom: clamp(2rem, 7vh, 4.5rem);
+            transform: translateY(calc(var(--p) * -18vh));
+            opacity: calc(1 - var(--p) * 2.2);
+        }
+        .hero-title { font-size: clamp(3.2rem, 9.4vw, 9.5rem); }
+        .hero-title .line { display: block; overflow: hidden; padding-bottom: .04em; }
+        .hero-title .line > span { display: inline-block; }
+        .stage-side {
+            position: absolute;
+            right: clamp(1.5rem, 4vw, 3rem);
+            bottom: clamp(2rem, 7vh, 4.5rem);
+            max-width: 21rem;
+            transform: translateY(calc(var(--p) * -12vh));
+            opacity: calc(1 - var(--p) * 2.6);
+        }
+        .stage-meta {
+            position: absolute;
+            top: 6.5rem;
+            left: clamp(1.5rem, 4vw, 3rem);
+            right: clamp(1.5rem, 4vw, 3rem);
+            display: flex;
+            justify-content: space-between;
+            color: rgba(255, 255, 255, .45);
+            opacity: calc(1 - var(--p) * 3);
+        }
+        .stage-phase-b {
+            position: absolute;
+            left: clamp(1.5rem, 4vw, 3rem);
+            top: 50%;
+            transform: translateY(calc(-50% + (1 - clamp(0, (var(--p) - .45) * 3, 1)) * 6vh));
+            opacity: clamp(0, (var(--p) - .45) * 3, 1);
+        }
+        .stage-phase-b li {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: -.03em;
+            font-size: clamp(1.6rem, 3.6vw, 3.4rem);
+            line-height: 1.05;
+            color: rgba(255, 255, 255, .22);
+        }
+        .stage-phase-b li:nth-child(odd) { color: #fff; }
+        .stage-phase-b li .num { font-size: 10px; letter-spacing: .2em; color: var(--accent); vertical-align: top; margin-right: .6em; font-family: 'Inter', sans-serif; }
+        .scroll-cue {
+            position: absolute;
+            left: 50%;
+            bottom: 1.4rem;
+            transform: translateX(-50%);
+            opacity: calc(1 - var(--p) * 6);
+        }
+        .scroll-cue .bar { width: 1px; height: 38px; background: linear-gradient(to bottom, rgba(255,255,255,.5), transparent); margin: .5rem auto 0; animation: cue 2.2s var(--ease-out) infinite; transform-origin: top; }
+        @keyframes cue { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
+
+        /* Fallback sin WebGL: cerezas dibujadas con CSS */
+        .cherry-fallback { display: none; }
+        html[data-gl="off"] .cherry-fallback {
+            display: block;
+            position: absolute;
+            inset: 0;
+            margin: auto;
+            width: min(60%, 420px);
+            aspect-ratio: 1;
+            background:
+                radial-gradient(ellipse 22% 27% at 50% 58%, #e0402a 0 8%, #b10a14 45%, #4a040b 96%, transparent 100%),
+                radial-gradient(ellipse 34% 9% at 30% 30%, #1c4426 0 70%, transparent 72%),
+                radial-gradient(ellipse 30% 8% at 70% 28%, #1c4426 0 70%, transparent 72%);
+        }
+
+        /* Intro del hero */
+        @media (prefers-reduced-motion: no-preference) {
+            .hero-title .line > span { transform: translateY(105%); animation: rise 1.2s var(--ease-out) forwards; }
+            .hero-title .line:nth-child(2) > span { animation-delay: .12s; }
+            .hero-title .line:nth-child(3) > span { animation-delay: .24s; }
+            .fade-in { opacity: 0; animation: fadeUp 1.2s var(--ease-out) .5s forwards; }
+        }
+        @keyframes rise { to { transform: translateY(0); } }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+        /* ---------- Frase revelada ---------- */
+        .statement-text { font-size: clamp(1.9rem, 4.6vw, 4.4rem); line-height: 1.04; letter-spacing: -.035em; }
+        .st-word { transition: opacity .25s linear; }
+        html[data-motion="static"] .st-word { opacity: 1 !important; }
+
+        /* ---------- Reel que se expande ---------- */
+        .reel { height: 220svh; --p: 0; }
+        .reel-sticky { position: sticky; top: 0; height: 100svh; overflow: hidden; display: grid; place-items: center; }
+        .reel-frame {
+            position: absolute;
+            inset: 0;
+            clip-path: inset(calc((1 - var(--p)) * 22%) calc((1 - var(--p)) * 30%) round calc((1 - var(--p)) * 28px));
+            will-change: clip-path;
+        }
+        .reel-frame video { width: 100%; height: 100%; object-fit: cover; transform: scale(calc(1.15 - var(--p) * .15)); }
+        .reel-label { position: relative; z-index: 2; text-align: center; opacity: clamp(0, (var(--p) - .55) * 3, 1); }
+        .reel-side { position: absolute; z-index: 2; top: 50%; transform: translateY(-50%); opacity: calc(1 - var(--p) * 2.5); color: rgba(255,255,255,.5); }
+        html[data-motion="static"] .reel-frame { clip-path: none; }
+        html[data-motion="static"] .reel-label { opacity: 1; }
+
+        /* ---------- Servicios ---------- */
+        .service-row {
+            display: grid;
+            grid-template-columns: 7rem minmax(0, 5fr) minmax(0, 6fr);
+            gap: 2rem;
+            align-items: start;
+            padding: 2.4rem 0;
+            border-top: 1px solid rgba(255, 255, 255, .1);
+            transition: padding .6s var(--ease-out);
+        }
+        .service-num { font-size: 11px; font-weight: 800; letter-spacing: .2em; color: var(--accent); padding-top: .9rem; }
+        .service-title {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: -.04em;
+            line-height: .95;
+            font-size: clamp(2rem, 4.4vw, 4rem);
+            color: #fff;
+            transition: color .4s, transform .6s var(--ease-out);
+        }
+        .service-body p { color: #A1A1A1; line-height: 1.7; max-width: 34rem; }
+        .service-tags { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.4rem; }
+        .service-tags li {
+            font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .16em;
+            color: rgba(255, 255, 255, .7);
+            border: 1px solid rgba(255, 255, 255, .14);
+            border-radius: 999px;
+            padding: .55rem .95rem;
+            transition: border-color .4s, color .4s;
+        }
+        @media (hover: hover) {
+            .service-row:hover { padding: 3rem 0; }
+            .service-row:hover .service-title { color: var(--accent); transform: translateX(.6rem); }
+            .service-row:hover .service-tags li { border-color: rgba(255, 59, 48, .45); color: #fff; }
+        }
+        @media (max-width: 809px) {
+            .service-row { grid-template-columns: 1fr; gap: 1rem; padding: 2rem 0; }
+            .service-num { padding-top: 0; }
+        }
+
+        /* ---------- Cierre ---------- */
+        .outro-gl { height: min(72vh, 680px); }
+
+        @media (max-width: 809px) {
+            .stage { height: 180svh; }
+            .stage-gl { left: 0; right: 0; top: 12%; bottom: 44%; }
+            .stage-side { left: clamp(1.5rem, 4vw, 3rem); right: auto; bottom: 1.6rem; max-width: none; }
+            .stage-copy { bottom: 14.5rem; }
+            .hero-title { font-size: clamp(2.3rem, 10.6vw, 3.6rem); }
+            .stage-side .btn-pill { min-height: 44px; }
+            .scroll-cue { display: none; }
+            .stage-phase-b { top: auto; bottom: 12%; }
+            .reel { height: 170svh; }
+            .reel-frame { clip-path: inset(calc((1 - var(--p)) * 25%) calc((1 - var(--p)) * 8%) round calc((1 - var(--p)) * 20px)); }
+            .reel-side { display: none; }
+            .outro-gl { height: 52vh; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .film-leak { animation: none; }
+            .stage, .reel { height: auto; }
+            .stage-sticky { position: relative; }
+            .stage-phase-b { display: none; }
+            .reel-sticky { position: relative; }
         }
 
         /* Animación para el toggle */
@@ -141,23 +437,32 @@
 
 <body class="selection:bg-accent selection:text-white">
 
+    <!-- Escena 3D (fija, detrás del contenido) -->
+    <canvas id="cerezo-gl" aria-hidden="true"></canvas>
+    <div class="film-leak" aria-hidden="true"></div>
+    <div class="film-vignette" aria-hidden="true"></div>
+    <canvas id="film" aria-hidden="true"></canvas>
+
+    <a href="#work" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[80] focus:bg-white focus:text-black focus:px-4 focus:py-2">Saltar al contenido</a>
+
     <!-- Navigation -->
-    <nav class="fixed top-0 left-0 w-full glass-nav z-50 px-6 md:px-12 py-5 flex justify-between items-center">
-        <div class="flex items-center gap-2 relative z-50">
-            <div class="text-xl font-extrabold tracking-tightest text-white font-headline uppercase relative z-50" style="text-shadow: 0 1px 8px rgba(0,0,0,0.8);">CEREZO<span
-                    class="text-accent">.</span>STUDIO</div>
-        </div>
-        <div class="hidden md:flex items-center gap-10">
+    <nav id="site-nav" class="site-nav fixed top-0 left-0 w-full z-50 px-6 md:px-12 py-5 flex justify-between items-center">
+        <a href="#top" class="flex items-center gap-2 relative z-50" aria-label="Cerezo.Studio, inicio">
+            <span class="text-xl font-extrabold tracking-tightest text-white font-headline uppercase relative z-50">CEREZO<span
+                    class="text-accent">.</span>STUDIO</span>
+        </a>
+        <div class="nav-pill hidden md:flex items-center gap-1 rounded-full p-1 absolute left-1/2 -translate-x-1/2">
             <a href="#work"
-                class="text-white/65 hover:text-accent transition-colors font-body uppercase tracking-widest text-[11px] font-bold min-h-[44px] flex items-center">Portafolio</a>
+                class="text-white/70 hover:text-white hover:bg-white/10 transition-colors font-body uppercase tracking-widest text-[10px] font-bold px-5 min-h-[40px] rounded-full flex items-center">Portafolio</a>
             <a href="#solutions"
-                class="text-white/65 hover:text-accent transition-colors font-body uppercase tracking-widest text-[11px] font-bold min-h-[44px] flex items-center">Soluciones</a>
-            <a href="#contact"
-                class="text-white/65 hover:text-accent transition-colors font-body uppercase tracking-widest text-[11px] font-bold min-h-[44px] flex items-center">Contacto</a>
+                class="text-white/70 hover:text-white hover:bg-white/10 transition-colors font-body uppercase tracking-widest text-[10px] font-bold px-5 min-h-[40px] rounded-full flex items-center">Servicios</a>
+            <a href="#faq"
+                class="text-white/70 hover:text-white hover:bg-white/10 transition-colors font-body uppercase tracking-widest text-[10px] font-bold px-5 min-h-[40px] rounded-full flex items-center">FAQ</a>
         </div>
+        <a href="#contact" class="btn-pill btn-red hidden md:inline-flex !min-h-[42px]">Cotizar <span class="arrow" aria-hidden="true">→</span></a>
 
         <!-- Hamburger Mobile -->
-        <button id="hamburger-btn" aria-label="Toggle Menu" class="md:hidden flex flex-col justify-center items-end gap-[4px] w-11 h-11 hamburger z-50 outline-none">
+        <button id="hamburger-btn" aria-label="Abrir menú" aria-expanded="false" aria-controls="mobile-menu" class="md:hidden flex flex-col justify-center items-end gap-[4px] w-11 h-11 hamburger z-50 outline-none">
             <div class="w-6 h-[2px] bg-white line-1 hamburger-line"></div>
             <div class="w-5 h-[2px] bg-white line-2 hamburger-line"></div>
             <div class="w-6 h-[2px] bg-white line-3 hamburger-line"></div>
@@ -165,60 +470,93 @@
     </nav>
 
     <!-- Mobile Menu Overlay -->
-    <div id="mobile-menu" class="hidden md:hidden fixed inset-0 bg-background/95 backdrop-blur-xl z-40 mobile-menu flex-col justify-center items-center gap-10">
+    <div id="mobile-menu" class="hidden md:hidden fixed inset-0 bg-background/95 backdrop-blur-xl z-[45] mobile-menu flex-col justify-center items-center gap-10">
         <a href="#work" class="mobile-link text-white text-2xl font-headline font-extrabold uppercase tracking-widest hover:text-accent transition-colors min-h-[44px] flex items-center">Portafolio</a>
-        <a href="#solutions" class="mobile-link text-white text-2xl font-headline font-extrabold uppercase tracking-widest hover:text-accent transition-colors min-h-[44px] flex items-center">Soluciones</a>
+        <a href="#solutions" class="mobile-link text-white text-2xl font-headline font-extrabold uppercase tracking-widest hover:text-accent transition-colors min-h-[44px] flex items-center">Servicios</a>
         <a href="#contact" class="mobile-link text-white text-2xl font-headline font-extrabold uppercase tracking-widest hover:text-accent transition-colors min-h-[44px] flex items-center">Contacto</a>
     </div>
 
-    <!-- Hero Section -->
-    <section class="relative h-screen w-full overflow-hidden flex items-center justify-center">
-        <div class="absolute inset-0 z-0">
-            <video id="hero-video" poster="img/DSCF1672.jpg" autoplay loop muted playsinline preload="none"
-                class="w-full h-full object-cover opacity-60 grayscale"></video>
-            <div class="absolute inset-0 bg-gradient-to-b from-background/20 via-background/50 to-background"></div>
-        </div>
+    <main id="top">
 
-        <div class="relative z-10 text-center px-6 max-w-5xl">
-            <h1 class="sr-only">Cerezo.Studio: Productora Audiovisual en Lima</h1>
-            <h2
-                class="font-headline text-5xl md:text-7xl font-extrabold leading-[1.1] tracking-tightest mb-8 text-white" style="text-wrap: balance;">
-                Tu equipo de video <br> <span
-                    class="text-transparent bg-clip-text bg-gradient-to-r from-white via-white to-accent/50">de confianza.</span>
-            </h2>
-
-            <p class="text-white/60 text-base md:text-lg mb-10 leading-relaxed max-w-2xl mx-auto font-light">
-                Creamos contenido para marcas y somos el aliado operativo para tu agencia.
-            </p>
-
-            <div class="flex flex-col sm:flex-row gap-5 justify-center">
-                <a href="#work"
-                    class="accent-gradient text-white px-9 py-4 font-bold uppercase tracking-widest text-xs rounded-sm hover:scale-105 transition-all shadow-xl shadow-accent/20 flex items-center justify-center gap-2">
-                    Nuestro Trabajo
-                </a>
-                <a href="#contact"
-                    class="bg-white/5 border border-white/10 backdrop-blur-md px-9 py-4 font-bold uppercase tracking-widest text-xs rounded-sm hover:bg-white hover:text-background transition-all">
-                    Cotiza tu Proyecto
-                </a>
+    <!-- Hero: escena 3D fijada con el scroll -->
+    <section class="stage" data-track aria-label="Cerezo.Studio, productora audiovisual">
+        <div class="stage-sticky">
+            <div class="stage-gl" data-gl-anchor="hero" aria-hidden="true">
+                <div class="cherry-fallback"></div>
             </div>
-        </div>
 
-        <!-- Scroll indicator -->
-        <div class="absolute bottom-10 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2 animate-bounce">
-            <span class="text-white/30 font-body uppercase tracking-widest text-[8px]">Scroll</span>
-            <span class="material-symbols-outlined text-white/30 text-lg">keyboard_arrow_down</span>
+            <div class="stage-meta eyebrow">
+                <span class="fade-in">Lima — Perú</span>
+                <span class="fade-in">Est. 2023</span>
+            </div>
+
+            <div class="stage-copy">
+                <h1 class="sr-only">Cerezo.Studio: Productora Audiovisual en Lima</h1>
+                <h2 class="display hero-title text-white" aria-label="Tu equipo de confianza.">
+                    <span class="line" aria-hidden="true"><span>Tu equipo</span></span>
+                    <span class="line" aria-hidden="true"><span>de confianza<span class="text-accent">.</span></span></span>
+                </h2>
+            </div>
+
+            <div class="stage-side"><div class="fade-in">
+                <p class="text-white/60 text-sm md:text-base leading-relaxed mb-6">
+                    Creamos contenido para marcas y somos el aliado operativo de tu agencia.
+                </p>
+                <div class="flex flex-wrap gap-3">
+                    <a href="#work" class="btn-pill btn-red">Ver trabajo <span class="arrow" aria-hidden="true">→</span></a>
+                    <a href="#contact" class="btn-pill btn-ghost">Cotiza tu proyecto</a>
+                </div>
+            </div></div>
+
+            <ul class="stage-phase-b" aria-label="Lo que hacemos">
+                <li><span class="num">01</span>Spots</li>
+                <li><span class="num">02</span>Contenido para redes</li>
+                <li><span class="num">03</span>Producto</li>
+                <li><span class="num">04</span>Documental</li>
+                <li><span class="num">05</span>Eventos</li>
+            </ul>
+
+            <div class="scroll-cue eyebrow text-white/40 text-center" aria-hidden="true">Scroll<div class="bar"></div></div>
+        </div>
+    </section>
+
+    <!-- Frase revelada palabra por palabra -->
+    <section class="bg-background px-6 md:px-12 py-[22vh]" aria-label="Quiénes somos">
+        <div class="max-w-6xl">
+            <span class="eyebrow text-accent">(01) Estudio</span>
+            <p class="statement-text display !normal-case !font-extrabold mt-8 text-white" data-statement>
+                Somos una productora 100% in-house. Hablas directo con quien dirige, filma y edita tu pieza: sin intermediarios, sin tercerización, sin rebotar entre proveedores.
+            </p>
+        </div>
+    </section>
+
+    <!-- Reel que se expande con el scroll -->
+    <section class="reel bg-background" data-track aria-label="Reel Cerezo 2024">
+        <div class="reel-sticky">
+            <div class="reel-frame">
+                <video id="reel-video" poster="img/DSCF1672.jpg" muted loop playsinline preload="none"
+                    data-src="img/REEL%20CEREZO%202024_2.mp4"></video>
+                <div class="absolute inset-0 bg-black/35"></div>
+            </div>
+            <span class="reel-side eyebrow left-6 md:left-12">Reel</span>
+            <span class="reel-side eyebrow right-6 md:right-12">2024</span>
+            <div class="reel-label px-6">
+                <p class="display text-white text-[clamp(2.6rem,8vw,7.5rem)]">Mira lo que<br>hacemos<span class="text-accent">.</span></p>
+                <button type="button" onclick="openModal('img/REEL%20CEREZO%202024_2.mp4')" class="btn-pill btn-ghost mt-8">
+                    <span class="material-symbols-outlined text-base" aria-hidden="true">play_arrow</span> Ver reel completo
+                </button>
+            </div>
         </div>
     </section>
 
     <!-- Featured Projects Grid -->
-    <section id="work" class="py-20 bg-background">
-        <div class="px-6 md:px-12 mb-16 flex justify-between items-end">
+    <section id="work" class="py-24 bg-background">
+        <div class="px-6 md:px-12 mb-16 flex justify-between items-end gap-6">
             <div>
-                <span class="text-accent font-extrabold text-[10px] uppercase tracking-widest">Proyectos
-                    seleccionados</span>
-                <h2 class="font-headline text-4xl font-extrabold mt-4 uppercase tracking-tightest text-white">Portafolio
-                </h2>
+                <span class="eyebrow text-accent">(02) Proyectos seleccionados</span>
+                <h2 class="display text-white text-[clamp(2.8rem,7vw,6.5rem)] mt-6">Portafolio</h2>
             </div>
+            <span class="hidden md:block eyebrow text-white/30">Clic para ver</span>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-1">
@@ -358,87 +696,60 @@
         </div>
     </section>
 
-    <!-- Solutions Toggle Section -->
-    <section id="solutions" class="py-32 px-6 md:px-24 bg-surface">
+    <!-- Servicios -->
+    <section id="solutions" class="py-28 md:py-36 px-6 md:px-12 bg-surface">
         <div class="max-w-7xl mx-auto">
-            <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-12 mb-20">
-                <div class="max-w-xl">
-                    <span class="text-accent font-extrabold text-[10px] uppercase tracking-[0.3em]">Nuestra
-                        ejecución</span>
-                    <h2 class="font-headline text-4xl md:text-6xl font-extrabold mt-6 leading-tight text-white">Un
-                        enfoque a medida para cada <span class="text-white/20 italic">cliente.</span></h2>
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-8 mb-16 md:mb-20">
+                <div>
+                    <span class="eyebrow text-accent">(03) Servicios</span>
+                    <h2 class="display text-white text-[clamp(2.8rem,7vw,6.5rem)] mt-6">¿Qué podemos<br>hacer<span class="text-accent">?</span></h2>
                 </div>
-
-                <div class="inline-flex bg-white/10 p-1.5 rounded-sm border border-white/10">
-                    <button id="btn-marca"
-                        class="px-8 py-3 text-[10px] uppercase tracking-widest font-extrabold rounded-sm transition-all bg-accent text-white shadow-lg">Soy
-                        Marca</button>
-                    <button id="btn-agencia"
-                        class="px-8 py-3 text-[10px] uppercase tracking-widest font-extrabold rounded-sm transition-all text-white/40 hover:text-white">Soy
-                        Agencia</button>
-                </div>
+                <p class="text-secondary text-sm leading-relaxed max-w-xs">Cuatro frentes, un solo equipo. Entramos donde nos necesites o llevamos el proyecto de punta a punta.</p>
             </div>
 
-            <!-- Content: MARCA -->
-            <div id="content-marca" class="toggle-content active grid-cols-1 md:grid-cols-2 gap-4">
-                <div
-                    class="group bg-background p-12 border border-white/10 hover:border-accent/40 transition-all flex flex-col h-full snap-start flex-shrink-0 w-[85vw] md:w-auto">
-                    <div class="flex justify-between items-start mb-12">
-                        <span
-                            class="font-headline text-6xl font-extrabold text-white/5 group-hover:text-accent/20 transition-colors">01</span>
-                        <span class="material-symbols-outlined text-accent">movie_edit</span>
+            <ol class="services border-b border-white/10">
+                <li class="service-row">
+                    <span class="service-num">01 <span class="text-white/25">/ 04</span></span>
+                    <h3 class="service-title">Dirección creativa</h3>
+                    <div class="service-body">
+                        <p>Unimos concepto, identidad e historia en una dirección clara. Desde la primera idea hasta el último plano, definimos cómo se ve, cómo se mueve y cómo se presenta tu marca.</p>
+                        <ul class="service-tags"><li>Desarrollo de concepto</li><li>Dirección de arte</li><li>Storytelling visual</li></ul>
                     </div>
-                    <h3 class="text-2xl font-extrabold mb-4 font-headline text-white">Producción completa</h3>
-                    <p class="text-secondary leading-relaxed mb-10">Del brief al archivo final sin rebotar entre proveedores. Un solo equipo que entiende qué quieres comunicar y lo sostiene en cada toma.</p>
-                    <img src="img/santa-estela-produccion.png" alt="Producción de contenido para marca - Cerezo.Studio" loading="lazy"
-                        class="w-full h-64 object-cover object-center grayscale opacity-40 group-hover:grayscale-0 group-hover:opacity-100 transition-all duration-700 rounded-sm mt-auto">
-                </div>
-                <div
-                    class="group bg-background p-12 border border-white/10 hover:border-accent/40 transition-all flex flex-col h-full snap-start flex-shrink-0 w-[85vw] md:w-auto">
-                    <div class="flex justify-between items-start mb-12">
-                        <span
-                            class="font-headline text-6xl font-extrabold text-white/5 group-hover:text-accent/20 transition-colors">02</span>
-                        <span class="material-symbols-outlined text-accent">view_in_ar</span>
+                </li>
+                <li class="service-row">
+                    <span class="service-num">02 <span class="text-white/25">/ 04</span></span>
+                    <h3 class="service-title">Marca</h3>
+                    <div class="service-body">
+                        <p>Convertimos lo que te hace distinto en una identidad coherente: una idea clara, un lenguaje visual propio y las herramientas para llevarlo a cada punto de contacto.</p>
+                        <ul class="service-tags"><li>Estrategia y posicionamiento</li><li>Identidad visual</li><li>Sistemas de marca</li></ul>
                     </div>
-                    <h3 class="text-2xl font-extrabold mb-4 font-headline text-white">Storytelling de Producto</h3>
-                    <p class="text-secondary leading-relaxed mb-10">Un producto mal filmado parece más barato de lo que es. Hacemos que lo que vendes se vea tan bien como es, y dé ganas de tenerlo.</p>
-                    <img src="img/IMG_7702.jpg" alt="Storytelling de producto - Cerezo.Studio" loading="lazy"
-                        class="w-full h-64 object-cover object-center grayscale opacity-40 group-hover:grayscale-0 group-hover:opacity-100 transition-all duration-700 rounded-sm mt-auto">
-                </div>
-            </div>
+                </li>
+                <li class="service-row">
+                    <span class="service-num">03 <span class="text-white/25">/ 04</span></span>
+                    <h3 class="service-title">Web</h3>
+                    <div class="service-body">
+                        <p>Diseñamos y desarrollamos sitios que unen identidad y usabilidad. Estructura clara, movimiento con intención y una experiencia que funciona bien en cualquier pantalla.</p>
+                        <ul class="service-tags"><li>Diseño web</li><li>Desarrollo</li><li>CMS y contenidos</li></ul>
+                    </div>
+                </li>
+                <li class="service-row">
+                    <span class="service-num">04 <span class="text-white/25">/ 04</span></span>
+                    <h3 class="service-title">Audiovisual</h3>
+                    <div class="service-body">
+                        <p>Construimos un mundo visual alrededor de tu historia, del primer concepto al último cuadro. Cine, fotografía y motion para que tu marca tenga una presencia con la que la gente conecte.</p>
+                        <ul class="service-tags"><li>Cine y fotografía</li><li>Edición y motion</li><li>Color y postproducción</li></ul>
+                    </div>
+                </li>
+            </ol>
 
-            <!-- Content: AGENCIA -->
-            <div id="content-agencia" class="toggle-content grid-cols-1 md:grid-cols-2 gap-4">
-                <div
-                    class="group bg-background p-12 border border-white/10 hover:border-accent/40 transition-all flex flex-col h-full snap-start flex-shrink-0 w-[85vw] md:w-auto">
-                    <div class="flex justify-between items-start mb-12">
-                        <span
-                            class="font-headline text-6xl font-extrabold text-white/5 group-hover:text-accent/20 transition-colors">01</span>
-                        <span class="material-symbols-outlined text-accent">hub</span>
-                    </div>
-                    <h3 class="text-2xl font-extrabold mb-4 font-headline text-white">Marca Blanca Operativa</h3>
-                    <p class="text-secondary leading-relaxed mb-10">Somos tus manos. Recibimos el brief y resolvemos todo: casting, locaciones, rodaje, edición y color. Tu cliente ve el resultado sin saber que existimos.</p>
-                    <img src="img/IMG_6696.jpg" alt="Operaciones de producción audiovisual Cerezo.Studio para agencias" loading="lazy"
-                        class="w-full h-64 object-cover object-center grayscale opacity-40 group-hover:grayscale-0 group-hover:opacity-100 transition-all duration-700 rounded-sm mt-auto">
-                </div>
-                <div
-                    class="group bg-background p-12 border border-white/10 hover:border-accent/40 transition-all flex flex-col h-full snap-start flex-shrink-0 w-[85vw] md:w-auto">
-                    <div class="flex justify-between items-start mb-12">
-                        <span
-                            class="font-headline text-6xl font-extrabold text-white/5 group-hover:text-accent/20 transition-colors">02</span>
-                        <span class="material-symbols-outlined text-accent">bolt</span>
-                    </div>
-                    <h3 class="text-2xl font-extrabold mb-4 font-headline text-white">Capacidad de Escala</h3>
-                    <p class="text-secondary leading-relaxed mb-10">¿Treinta piezas para cinco plataformas? Las hacemos. Asumimos el rodaje, las adaptaciones y los formatos para que tu equipo solo tenga que aprobar.</p>
-                    <video data-src="img/Cerezo_Eventos.mp4" preload="none" autoplay loop muted playsinline
-                        class="lazy-video w-full h-64 object-cover object-center grayscale opacity-40 group-hover:grayscale-0 group-hover:opacity-100 transition-all duration-700 rounded-sm mt-auto"></video>
-                </div>
+            <div class="mt-14 flex justify-start">
+                <a href="#contact" class="btn-pill btn-red">Cuéntanos tu proyecto <span class="arrow" aria-hidden="true">→</span></a>
             </div>
         </div>
     </section>
 
     <!-- Team / BTS Section -->
-    <section class="relative py-32 overflow-hidden min-h-[560px] flex items-center border-t border-white/5">
+    <section class="relative py-32 overflow-hidden min-h-[560px] flex items-center border-t border-white/5 bg-background">
 
         <!-- Fotos de fondo con crossfade -->
         <img src="img/DSCF1592.jpg"        alt="Camarógrafo Cerezo.Studio en locación"             loading="lazy" class="team-photo absolute inset-0 w-full h-full object-cover object-[50%_35%] grayscale opacity-100 transition-opacity duration-[1800ms] ease-in-out">
@@ -453,7 +764,7 @@
         <!-- Contenido -->
         <div class="relative z-10 max-w-7xl mx-auto px-6 md:px-12 w-full">
             <div class="max-w-md">
-                <span class="text-accent font-extrabold text-[10px] uppercase tracking-widest">El equipo</span>
+                <span class="eyebrow text-accent">(04) El equipo</span>
                 <h2 class="font-headline text-4xl md:text-5xl font-extrabold mt-6 leading-tight text-white">Siempre <br><span class="text-white/20 italic">en campo.</span></h2>
                 <p class="text-secondary leading-relaxed mt-6 text-sm">Directores, camarógrafos y editores que se ensucian las manos. Sin intermediarios, sin tercerización.</p>
                 <a href="#contact" class="inline-flex items-center gap-2 mt-10 text-[10px] font-bold uppercase tracking-widest text-white/40 hover:text-accent transition-colors">
@@ -469,7 +780,7 @@
     <section id="faq" class="py-24 px-6 md:px-24 bg-background border-t border-white/5">
         <div class="max-w-4xl mx-auto">
             <div class="text-center mb-16">
-                <span class="text-accent font-extrabold text-[10px] uppercase tracking-widest">Dudas Frecuentes</span>
+                <span class="eyebrow text-accent">(05) Dudas frecuentes</span>
                 <h2 class="font-headline text-4xl font-extrabold mt-4 uppercase tracking-tightest text-white">Preguntas Clave</h2>
             </div>
 
@@ -554,8 +865,7 @@
 
         <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-20">
             <div class="lg:col-span-5">
-                <span class="text-accent font-extrabold text-[10px] uppercase tracking-widest">Trabaja con
-                    nosotros</span>
+                <span class="eyebrow text-accent">(06) Trabaja con nosotros</span>
                 <h2 class="font-headline text-4xl md:text-5xl font-extrabold mt-6 mb-10 leading-tight text-white">
                     Impulsemos tu <br><span class="text-white/20">visión.</span></h2>
                 <div class="space-y-4">
@@ -610,8 +920,27 @@
         </div>
     </section>
 
+    <!-- Cierre: la cereza vuelve a escena -->
+    <section class="border-t border-white/5" aria-labelledby="outro-title">
+        <div class="grid grid-cols-1 md:grid-cols-2 items-center gap-6 px-6 md:px-12 pt-24 md:pt-16 pb-10">
+            <div class="order-2 md:order-1">
+                <span class="eyebrow text-accent block mb-8">(07) Hablemos</span>
+                <h2 id="outro-title" class="display text-white text-[clamp(2.8rem,6.6vw,6.4rem)]">Hagamos algo<br>que valga la<br>pena mirar<span class="text-accent">.</span></h2>
+                <div class="flex flex-wrap gap-3 mt-10">
+                    <a href="https://wa.me/51954871184?text=%C2%A1Hola%20Cerezo%20Studio!%20Quiero%20cotizar%20un%20proyecto." target="_blank" rel="noopener noreferrer" class="btn-pill btn-red">Escríbenos por WhatsApp <span class="arrow" aria-hidden="true">→</span></a>
+                    <a href="mailto:hola@cerezoperu.com" class="btn-pill btn-ghost">hola@cerezoperu.com</a>
+                </div>
+            </div>
+            <div class="outro-gl order-1 md:order-2 relative" data-gl-anchor="outro" aria-hidden="true">
+                <div class="cherry-fallback"></div>
+            </div>
+        </div>
+    </section>
+
+    </main>
+
     <!-- Footer -->
-    <footer class="py-20 px-6 md:px-12 bg-background border-t border-white/5">
+    <footer class="site-footer py-14 px-6 md:px-12 bg-background border-t border-white/5">
         <div
             class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-12 text-center md:text-left">
             <div class="flex flex-col gap-4">
@@ -681,6 +1010,7 @@
             }
             modal.classList.remove('hidden');
             modal.classList.add('flex');
+            window.dispatchEvent(new CustomEvent('cerezo:modal', { detail: { open: true } }));
             setTimeout(() => {
                 modal.classList.remove('opacity-0');
             }, 10);
@@ -697,6 +1027,7 @@
 
         function closeModal() {
             modal.classList.add('opacity-0');
+            window.dispatchEvent(new CustomEvent('cerezo:modal', { detail: { open: false } }));
             setTimeout(() => {
                 modal.classList.add('hidden');
                 modal.classList.remove('flex');
@@ -726,57 +1057,6 @@
                 btn.innerHTML = 'VER MÁS <span class="material-symbols-outlined text-sm transition-transform duration-300 group-hover:translate-y-1">expand_more</span>';
             }
         }
-
-        const btnMarca = document.getElementById('btn-marca');
-        const btnAgencia = document.getElementById('btn-agencia');
-        const contentMarca = document.getElementById('content-marca');
-        const contentAgencia = document.getElementById('content-agencia');
-
-        function setToggle(active) {
-            if (active === 'marca') {
-                btnMarca.classList.add('bg-accent', 'text-white', 'shadow-lg');
-                btnMarca.classList.remove('text-white/40');
-                btnAgencia.classList.remove('bg-accent', 'text-white', 'shadow-lg');
-                btnAgencia.classList.add('text-white/40');
-                contentMarca.classList.add('active');
-                contentAgencia.classList.remove('active');
-            } else {
-                btnAgencia.classList.add('bg-accent', 'text-white', 'shadow-lg');
-                btnAgencia.classList.remove('text-white/40');
-                btnMarca.classList.remove('bg-accent', 'text-white', 'shadow-lg');
-                btnMarca.classList.add('text-white/40');
-                contentAgencia.classList.add('active');
-                contentMarca.classList.remove('active');
-            }
-        }
-
-        btnMarca.addEventListener('click', () => setToggle('marca'));
-
-        function preloadAgenciaAssets() {
-            // Force-load image (lazy attribute blocks it while hidden)
-            const agenciaImg = contentAgencia.querySelector('img');
-            if (agenciaImg && !agenciaImg._preloaded) {
-                agenciaImg._preloaded = true;
-                const preImg = new Image();
-                preImg.onload = () => { agenciaImg.removeAttribute('loading'); };
-                preImg.src = agenciaImg.src;
-            }
-            // Force-load video
-            const agenciaVideo = contentAgencia.querySelector('video.lazy-video');
-            if (agenciaVideo) {
-                const src = agenciaVideo.dataset.src;
-                if (src && !agenciaVideo.src) {
-                    agenciaVideo.src = src;
-                    agenciaVideo.load();
-                    agenciaVideo.play().catch(() => {});
-                    agenciaVideo.classList.remove('lazy-video');
-                }
-            }
-        }
-
-        btnAgencia.addEventListener('mouseenter', preloadAgenciaAssets);
-        btnAgencia.addEventListener('touchstart', preloadAgenciaAssets, { passive: true });
-        btnAgencia.addEventListener('click', () => setToggle('agencia'));
 
         function enviarWhatsApp(e) {
             e.preventDefault();
@@ -827,6 +1107,8 @@
 
         hamburgerBtn.addEventListener('click', () => {
             isMenuOpen = !isMenuOpen;
+            hamburgerBtn.setAttribute('aria-expanded', String(isMenuOpen));
+            document.body.classList.toggle('menu-open', isMenuOpen);
             if (isMenuOpen) {
                 hamburgerBtn.classList.add('open');
                 mobileMenu.classList.remove('hidden');
@@ -844,20 +1126,32 @@
         mobileLinks.forEach(link => {
             link.addEventListener('click', () => {
                 isMenuOpen = false;
+                hamburgerBtn.setAttribute('aria-expanded', 'false');
+                document.body.classList.remove('menu-open');
                 hamburgerBtn.classList.remove('open');
                 mobileMenu.classList.remove('open');
                 setTimeout(() => mobileMenu.classList.add('hidden'), 400);
             });
         });
 
-        // Hero video
+        // Reel: se carga solo cuando se acerca a la pantalla
         (function() {
-            var heroVideo = document.getElementById('hero-video');
-            if (heroVideo) {
-                heroVideo.src = 'img/REEL%20CEREZO%202024_2.mp4';
-                heroVideo.load();
-            }
+            var reel = document.getElementById('reel-video');
+            if (!reel || !('IntersectionObserver' in window)) return;
+            var io = new IntersectionObserver(function(entries) {
+                entries.forEach(function(entry) {
+                    if (!entry.isIntersecting) { if (reel.src) reel.pause(); return; }
+                    if (!reel.src) { reel.src = reel.dataset.src; reel.load(); }
+                    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) reel.play().catch(function() {});
+                });
+            }, { rootMargin: '600px 0px' });
+            io.observe(reel);
         })();
+
+        // Cerrar el modal con Escape
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+        });
 
         // Lazy Loading Videos
         document.addEventListener("DOMContentLoaded", function() {
